@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Omni-Matrix Desktop OS | Native</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=VT323&family=Teko:wght@400;600&display=swap');
+        
+        :root {
+            --p-color: #00f3ff; --s-color: #bc13fe; --bg-color: #0b0c10;
+            --panel-bg: rgba(255, 255, 255, 0.03); --vfx-glow: 0 0 15px rgba(0,243,255,0.5);
+            --font-main: 'Rajdhani', sans-serif; --font-head: 'Orbitron', sans-serif;
+        }
+
+        /* --- 🚀 PURE CSS OMNI-MATRIX BOOT ANIMATION 🚀 --- */
+        #splash-screen {
+            position: fixed; inset: 0; background: #0b0c10; z-index: 10000000;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 0.8s ease-out;
+        }
+        
+        .brand-boot-text {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-style: italic;
+            font-size: 8rem;
+            color: #ff0000;
+            letter-spacing: 12px;
+            margin: 0;
+            padding-right: 15px; 
+            text-transform: uppercase;
+            animation: brandBootText 3.5s ease-in-out forwards;
+        }
+
+        .os-booting-text {
+            color: #ff0000; font-family: 'Orbitron', sans-serif;
+            margin-top: 30px; font-size: 1.2rem; letter-spacing: 8px;
+            animation: blinkText 1.2s infinite; opacity: 0;
+            animation-delay: 0.5s; animation-fill-mode: forwards;
+        }
+
+        @keyframes brandBootText {
+            0% { transform: scale(0.8); opacity: 0; filter: drop-shadow(0 0 0px rgba(255,0,0,0)); }
+            20% { opacity: 1; filter: drop-shadow(0 0 25px rgba(255,0,0,0.6)); }
+            80% { transform: scale(1.05); opacity: 1; filter: drop-shadow(0 0 50px rgba(255,0,0,1)); }
+            100% { transform: scale(1.2); opacity: 0; filter: drop-shadow(0 0 60px rgba(255,0,0,0)); }
+        }
+
+        @keyframes blinkText { 0%, 100% { opacity: 1; text-shadow: 0 0 15px red; } 50% { opacity: 0.3; text-shadow: none; } }
+        
+        @media (max-width: 768px) { .brand-boot-text { font-size: 4rem; } }
+        /* ------------------------------------------- */
+
+        /* THEMES */
+        body.theme-cyber { --p-color: #00f3ff; --s-color: #bc13fe; --bg-color: #030407; --panel-bg: rgba(5, 10, 15, 0.5); --font-main: 'Rajdhani', sans-serif; --vfx-glow: 0 0 15px var(--p-color);}
+        body.theme-matrix { --p-color: #00ff41; --s-color: #008f11; --bg-color: #000000; --panel-bg: rgba(0, 20, 0, 0.6); --font-main: 'VT323', monospace; --vfx-glow: 0 0 10px var(--p-color);}
+        body.theme-gold { --p-color: #ffd700; --s-color: #ff8c00; --bg-color: #0a0800; --panel-bg: rgba(30, 20, 0, 0.6); --font-main: 'Rajdhani', sans-serif; --vfx-glow: 0 0 15px var(--s-color);}
+        body.theme-gojo { --p-color: #8a2be2; --s-color: #ff003c; --bg-color: #02000a; --panel-bg: rgba(20, 0, 30, 0.7); --font-main: 'Teko', sans-serif; --vfx-glow: 0 0 25px #8a2be2, 0 0 50px #00f3ff; background-image: radial-gradient(circle at 50% 50%, rgba(138, 43, 226, 0.1), transparent 60%); }
+
+        body { background-color: var(--bg-color); color: #c5c6c7; font-family: var(--font-main); min-height: 100vh; margin: 0; overflow-x: hidden; transition: background-color 0.5s ease; }
+        
+        .glass-panel { background: var(--panel-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); border-radius: 15px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4); transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s; overflow: hidden; }
+        .glass-panel:hover { border-color: rgba(0, 243, 255, 0.3); transform: translateY(-2px); box-shadow: var(--vfx-glow); }
+
+        /* Disable State for Baseline Panel */
+        .disabled-panel { opacity: 0.3; pointer-events: none; filter: grayscale(100%); transition: all 0.4s ease; border-color: rgba(255,255,255,0.05) !important; box-shadow: none !important; }
+
+        /* VIEWER & OVERLAY FIX */
+        #viewer-container { width: 100%; height: 280px; border-radius: 10px; overflow: hidden; background: radial-gradient(circle, #1f2833 0%, #050608 100%); position: relative; border: 1px solid rgba(255,255,255,0.08); box-shadow: inset 0 0 20px rgba(0,0,0,0.8); cursor: crosshair; }
+        
+        #upload-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; pointer-events: none; transition: opacity 0.3s; text-align: center; }
+
+        .stat-box { background: rgba(0,0,0,0.5); border-left: 3px solid var(--neon-blue); padding: 10px; border-radius: 6px; transition: all 0.3s;}
+        .stat-box.green { border-color: var(--neon-green); }
+        .table-glass { color: #fff; background: rgba(0,0,0,0.3); border-radius: 8px; overflow: hidden; }
+        .table-glass th { background: rgba(0, 243, 255, 0.1); color: var(--neon-blue); border-bottom: 1px solid var(--glass-border); }
+        .table-glass td { border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
+        
+        .fuse2-feature { display: none; }
+        
+        /* Gojo Effects */
+        #gojo-eyes-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: radial-gradient(circle at center, rgba(0,243,255,0.22), rgba(3,7,18,0.92) 70%) no-repeat; z-index: 99999; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; display: none; background-color: black; mix-blend-mode: screen; }
+        #vfx-canvas { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -2; pointer-events: none; }
+        
+        .top-nav { display: none; background: rgba(0,0,0,0.8); border-bottom: 1px solid var(--p-color); padding: 10px 20px; justify-content: space-between; align-items: center; box-shadow: 0 0 20px rgba(0,0,0,0.8); z-index: 100; position: relative; flex-wrap: wrap; gap: 10px;}
+        .config-select { background: transparent; border: 1px solid var(--s-color); color: var(--s-color); font-family: var(--font-head); font-size: 0.75rem; padding: 5px; border-radius: 4px; outline: none; cursor: pointer; transition: 0.3s;}
+        .config-select:hover { background: var(--s-color); color: #000; box-shadow: var(--vfx-glow); }
+        .config-select option { background: #000; color: #fff; }
+
+        @keyframes pulseGlow { 0%, 100% { text-shadow: 0 0 10px rgba(0,243,255,0.5); transform: scale(1); } 50% { text-shadow: 0 0 25px rgba(0,243,255,1); transform: scale(1.05); } }
+        .icon-pulse { animation: pulseGlow 2s infinite ease-in-out; color: var(--p-color); }
+        
+        body.edit-mode-on *:not(#edit-toolbar):not(#edit-toolbar *):not(.form-switch):not(.form-switch *):hover {
+            outline: 2px dashed var(--neon-purple) !important; outline-offset: 2px; cursor: crosshair !important; box-shadow: 0 0 15px rgba(188, 19, 254, 0.5) !important;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-up { animation: fadeIn 0.6s ease forwards; opacity: 0; }
+        .delay-1 { animation-delay: 0.1s; } .delay-2 { animation-delay: 0.2s; }
+        .form-control:focus, .form-select:focus { background-color: #111 !important; border-color: var(--p-color) !important; box-shadow: var(--vfx-glow) !important; color: #fff !important; }
+    </style>
+</head>
+<body>
+
+<div id="splash-screen">
+    <div class="brand-boot-text">OMNI-MATRIX</div>
+    <div class="os-booting-text">OS BOOT SEQUENCE INITIALIZING...</div>
+</div>
+
+<div id="gojo-eyes-overlay"></div>
+<canvas id="vfx-canvas"></canvas>
+
+<div id="edit-toolbar" class="glass-panel p-3" style="display:none; position:fixed; z-index:999999; top: 80px; right: 20px; flex-direction:column; gap:8px; border: 2px solid var(--neon-purple); background: rgba(0,0,0,0.9); box-shadow: 0 0 20px var(--neon-purple); border-radius: 8px;">
+    <div class="text-warning small fw-bold mb-1 border-bottom border-secondary pb-1"><i class="fa-solid fa-wand-magic-sparkles me-2"></i>ELEMENT INSPECTOR</div>
+    <label class="text-muted" style="font-size:0.65rem;">FONT FAMILY</label>
+    <select id="edit-font" class="form-select form-select-sm bg-dark text-light border-secondary" onchange="applyEdit()">
+        <option value="">-- Inherit --</option>
+        <option value="'Orbitron', sans-serif">Orbitron</option>
+        <option value="'VT323', monospace">VT323 Hacker</option>
+    </select>
+    <label class="text-muted mt-1" style="font-size:0.65rem;">FONT SIZE</label>
+    <div class="input-group input-group-sm">
+        <input type="number" id="edit-size" class="form-control bg-dark text-light border-secondary" oninput="applyEdit()">
+        <span class="input-group-text bg-dark text-muted">px</span>
+    </div>
+    <button class="btn btn-sm btn-danger mt-2 fw-bold" onclick="closeEditToolbar()">Close Inspector</button>
+</div>
+
+<div class="top-nav" id="advanced-nav">
+    <div style="font-family: var(--font-head); color: var(--p-color); font-size: 0.9rem; font-weight: 700; text-shadow: var(--vfx-glow);">
+        <i class="fa-solid fa-layer-group fa-spin-pulse me-2"></i>ADVANCED CORE ACTIVE
+    </div>
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+        <button id="btn-gojo" class="btn btn-sm btn-outline-primary config-select d-none" onclick="window.triggerGojoEyes()" title="Domain Expansion" style="border-color: #8a2be2; color: #8a2be2; box-shadow: 0 0 10px #8a2be2;">
+            <i class="fa-solid fa-eye"></i> DOMAIN EXPANSION
+        </button>
+        <select id="theme-select" class="config-select" onchange="window.changeTheme()">
+            <option value="default">THEME: FUSE 1 (DEFAULT)</option>
+            <option value="cyber">THEME: NEON-CYBER</option>
+            <option value="matrix">THEME: TOXIC-MATRIX</option>
+            <option value="gojo">THEME: INFINITE VOID (JJK)</option>
+            <option value="gold">THEME: INDUSTRIAL-GOLD</option>
+        </select>
+        <select id="vfx-select" class="config-select" onchange="window.changeVFX()">
+            <option value="particles">VFX: QUANTUM PARTICLES</option>
+            <option value="warp">VFX: WARP SPEED</option>
+            <option value="fire">VFX: INFERNO</option>
+            <option value="none">VFX: OFF</option>
+        </select>
+    </div>
+</div>
+
+<div class="container-fluid px-4 pb-5">
+    
+    <div class="d-flex justify-content-between align-items-center mt-3 animate-up">
+        <div class="form-check form-switch" style="background: rgba(220, 53, 69, 0.1); padding: 5px 15px 5px 40px; border-radius: 20px; border: 1px solid #dc3545; cursor: pointer; box-shadow: 0 0 10px rgba(220,53,69,0.3);">
+            <input class="form-check-input bg-danger border-danger" type="checkbox" id="edit-mode-toggle" onchange="window.toggleEditMode()">
+            <label class="form-check-label text-danger small fw-bold" style="cursor: pointer;" for="edit-mode-toggle">
+                <i class="fa-solid fa-pen-ruler me-1"></i> DEV: UI EDIT MODE
+            </label>
+        </div>
+
+        <div class="form-check form-switch" style="background: rgba(188, 19, 254, 0.1); padding: 8px 15px 8px 40px; border-radius: 20px; border: 1px solid var(--s-color); cursor: pointer; box-shadow: var(--vfx-glow);">
+            <input class="form-check-input" type="checkbox" id="master-fuse2-toggle" onchange="window.toggleAdvancedFeatures()">
+            <label class="form-check-label text-warning small fw-bold" style="letter-spacing: 1px; cursor: pointer;" for="master-fuse2-toggle">
+                ENABLE ADVANCED UI (THEMES/VFX)
+            </label>
+        </div>
+    </div>
+
+    <div class="text-center mb-4 animate-up mt-2">
+        <h2 class="text-white mb-1" style="font-family: var(--font-head); text-shadow: var(--vfx-glow);">
+            <i class="fa-solid fa-atom text-info icon-pulse"></i> 
+            <span contenteditable="true" spellcheck="false" style="border-bottom: 1px dashed var(--p-color); outline:none;">Ultimate Plating Engine V5</span>
+        </h2>
+        <p class="text-muted small">Empirical Delta Matrix: Real-time Chemistry & Resistance Comparison</p>
+    </div>
+
+    <div class="row g-3 mb-4 animate-up">
+        <div class="col-12">
+            <div class="glass-panel premium-card p-3" style="border-color: rgba(0, 243, 255, 0.4);">
+                <div class="d-flex justify-content-between align-items-center border-bottom border-secondary pb-2 mb-3">
+                    <h5 class="text-info mb-0 sec-title" style="text-shadow: 0 0 10px rgba(0,243,255,0.5);">
+                        <i class="fa-solid fa-network-wired me-2"></i> Hardware Link Protocol
+                    </h5>
+                    <div>
+                        <span id="esp-status-badge" class="badge bg-danger border border-secondary font-monospace">OFFLINE</span>
+                    </div>
+                </div>
+
+                <div class="row g-4">
+                    <div class="col-md-5 border-end border-secondary">
+                        <label class="form-label text-light small mb-1">Select Connection Mode</label>
+                        <select id="connection-mode" class="form-select form-select-sm bg-dark text-info border-secondary mb-3" onchange="window.switchConnectionMode()">
+                            <option value="usb">1. Direct Cable (Web Serial USB)</option>
+                            <option value="ws">2. Remote WiFi (Local IP WebSocket)</option>
+                            <option value="hosted">3. Hosted Server (ESP32 Auto-Link)</option>
+                            <option value="mqtt">4. Global Cloud Link (MQTT Internet)</option>
+                        </select>
+
+                        <div id="usb-inputs" class="mb-3">
+                            <button class="btn btn-sm btn-outline-info w-100 fw-bold" onclick="window.connectUSB()"><i class="fa-brands fa-usb me-2"></i> Connect via USB Web Serial</button>
+                        </div>
+                        <div id="ws-inputs" class="input-group input-group-sm mb-3" style="display: none;">
+                            <span class="input-group-text bg-dark text-info border-secondary">ws://</span>
+                            <input type="text" id="esp-ip" class="form-control bg-dark text-light border-secondary font-monospace" value="192.168.1.100:81">
+                            <button class="btn btn-outline-info" onclick="window.connectWebSocket(document.getElementById('esp-ip').value)">Connect</button>
+                        </div>
+                        <div id="hosted-inputs" class="mb-3" style="display: none;">
+                            <button class="btn btn-sm btn-outline-info w-100 fw-bold" onclick="window.connectHosted()"><i class="fa-solid fa-server me-2"></i> Auto-Connect to Local Host</button>
+                        </div>
+                        <div id="mqtt-inputs" class="mb-3" style="display: none;">
+                            <input type="text" id="mqtt-broker" class="form-control form-control-sm bg-dark text-light border-secondary font-monospace mb-1" value="wss://broker.hivemq.com:8884/mqtt" placeholder="Broker WSS URL">
+                            <input type="text" id="mqtt-topic" class="form-control form-control-sm bg-dark text-light border-secondary font-monospace mb-1" value="omni/matrix/esp32" placeholder="Topic Prefix">
+                            <button class="btn btn-sm btn-outline-warning w-100 fw-bold" onclick="window.connectMQTT()"><i class="fa-solid fa-cloud me-2"></i> Connect Global MQTT</button>
+                        </div>
+                        
+                        <div class="d-flex gap-2 mt-2">
+                            <button class="btn btn-sm btn-success flex-grow-1 fw-bold" id="btn-esp-start" disabled onclick="window.sendPlatingSequence()"><i class="fa-solid fa-play me-1"></i> Start</button>
+                            <button class="btn btn-sm btn-danger flex-grow-1 fw-bold" id="btn-esp-stop" disabled onclick="window.emergencyStopHardware()"><i class="fa-solid fa-hand me-1"></i> STOP</button>
+                        </div>
+                    </div>
+
+                    <div class="col-md-7">
+                        <label class="form-label text-light small mb-1 text-uppercase tracking-widest"><i class="fa-solid fa-wave-square me-1"></i> Live Hardware Telemetry</label>
+                        <div class="row g-2">
+                            <div class="col-sm-4"><div class="stat-box h-100 border-warning"><div class="text-muted" style="font-size: 0.65rem;">VOLTAGE (CV)</div><div class="fs-5 text-white font-monospace"><span id="live-v">0.00</span> <span class="text-warning" style="font-size: 0.7rem;">V</span></div></div></div>
+                            <div class="col-sm-4"><div class="stat-box h-100 border-info"><div class="text-muted" style="font-size: 0.65rem;">CURRENT (CC)</div><div class="fs-5 text-white font-monospace"><span id="live-i">0.000</span> <span class="text-info" style="font-size: 0.7rem;">A</span></div></div></div>
+                            <div class="col-sm-4"><div class="stat-box h-100 border-success"><div class="text-muted" style="font-size: 0.65rem;">REMAINING TIME</div><div class="fs-5 text-white font-monospace"><span id="live-time">00:00:00</span></div></div></div>
+                        </div>
+                        <div class="mt-2 text-end"><small class="text-muted font-monospace" id="esp-console-out">Awaiting connection...</small></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        
+        <div class="col-xl-4 col-lg-4 animate-up delay-1">
+            <div class="glass-panel premium-card p-3 h-100" id="baseline-panel" style="overflow-y: auto; max-height: 85vh;">
+                <h5 class="text-info border-bottom border-secondary pb-2 mb-3"><i class="fa-solid fa-sliders me-2"></i> 1. Baseline Exp.</h5>
+                
+                <div class="mb-2">
+                    <label class="form-label text-light small mb-1">Baseline Area (cm²) & Thickness (μm)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="number" id="base-area" class="form-control bg-dark text-light border-secondary" value="67" oninput="window.updateMath()">
+                        <input type="number" id="base-thick" class="form-control bg-dark text-light border-secondary" value="15" oninput="window.updateMath()">
+                    </div>
+                </div>
+                
+                <div class="mb-2">
+                    <label class="form-label text-light small mb-1">Baseline Time (Min - Max Hrs)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="number" step="0.1" id="base-tmin" class="form-control bg-dark text-light border-secondary" value="3.5" oninput="window.updateMath()">
+                        <input type="number" step="0.1" id="base-tmax" class="form-control bg-dark text-light border-secondary" value="4.0" oninput="window.updateMath()">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label text-light small mb-1">Baseline Current (Min - Max Amps)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="number" step="0.01" id="base-amin" class="form-control bg-dark text-light border-secondary" value="0.10" oninput="window.updateMath()">
+                        <input type="number" step="0.01" id="base-amax" class="form-control bg-dark text-light border-secondary" value="0.25" oninput="window.updateMath()">
+                    </div>
+                </div>
+
+                <h6 class="text-secondary mt-4 border-bottom border-secondary pb-1" style="font-size: 0.8rem;"><i class="fa-solid fa-flask"></i> Baseline Physics</h6>
+                
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="chk-base-res" onchange="window.toggleVis('base-res-sec'); window.updateMath();">
+                    <label class="form-check-label text-light small">Baseline Resistance (Ohms/cm)</label>
+                </div>
+                <div id="base-res-sec" class="toggle-section"><input type="number" id="base-res-val" class="form-control form-control-sm bg-dark text-light border-secondary" value="5" oninput="window.updateMath()"></div>
+
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="chk-base-chem" checked onchange="window.toggleVis('base-chem-sec'); window.updateMath();">
+                    <label class="form-check-label text-light small">Baseline Chemistry (g/L)</label>
+                </div>
+                <div id="base-chem-sec" class="toggle-section" style="display:block;">
+                    <div class="row g-2">
+                        <div class="col-6"><label class="text-muted small" style="font-size:0.65rem;">CuSO₄ (Salt)</label><input type="number" id="base-salt" class="form-control form-control-sm bg-dark text-light border-secondary" value="200" oninput="window.updateMath()"></div>
+                        <div class="col-6"><label class="text-muted small" style="font-size:0.65rem;">H₂SO₄ (Acid)</label><input type="number" id="base-acid" class="form-control form-control-sm bg-dark text-light border-secondary" value="50" oninput="window.updateMath()"></div>
+                        <div class="col-12 mt-1"><div class="form-check"><input class="form-check-input" type="checkbox" id="base-additive" onchange="window.updateMath()"><label class="form-check-label text-muted small" style="font-size:0.7rem;">Organic Additives Used</label></div></div>
+                    </div>
+                </div>
+
+                <div class="stat-box mt-3 border-secondary">
+                    <div class="small text-muted">Empirical Density Constant</div>
+                    <div class="fs-5 text-white font-monospace" id="derived-constant">0.000</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4 col-lg-4 animate-up delay-2">
+            <div class="glass-panel premium-card p-3 h-100" style="overflow-y: auto; max-height: 85vh;">
+                <h5 class="text-info border-bottom border-secondary pb-2 mb-3"><i class="fa-solid fa-crosshairs me-2"></i> 2. Target Settings</h5>
+                
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label text-light small mb-1">Coating Metal</label>
+                        <select id="metal-type" class="form-select form-select-sm bg-dark text-light border-secondary" onchange="window.updateBathOptions()">
+                            <option value="cu">Copper (8.96 g/cm³)</option>
+                            <option value="ni">Nickel (8.90 g/cm³)</option>
+                            <option value="au">Gold (19.32 g/cm³)</option>
+                            <option value="ag">Silver (10.49 g/cm³)</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label text-light small mb-1">Bath Volume (L)</label>
+                        <input type="number" step="0.5" id="bath-volume" class="form-control form-control-sm bg-dark text-light border-secondary" value="5.0" oninput="window.updateMath()">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label text-light small mb-1">Target Total Thickness (μm)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="number" step="0.1" id="target-thick" class="form-control bg-dark text-light border-secondary" value="25" oninput="window.syncThickness('target-thick')">
+                        <button class="btn btn-outline-secondary" onclick="document.getElementById('target-thick').value=15; window.syncThickness('target-thick');">Metal (15)</button>
+                        <button class="btn btn-outline-secondary" onclick="document.getElementById('target-thick').value=25; window.syncThickness('target-thick');">Print (25)</button>
+                    </div>
+                </div>
+
+                <div class="mb-3 p-2 border border-secondary rounded" style="background: rgba(0,0,0,0.3);">
+                    <label class="form-label text-warning small mb-1"><i class="fa-solid fa-microchip me-1"></i> Algorithm & Formula Selector</label>
+                    <select id="formula-type" class="form-select form-select-sm bg-dark text-light border-secondary mb-2" onchange="window.updateMath()">
+                        <option value="empirical">Empirical Delta (Default)</option>
+                        <option value="faraday">Faraday's Theoretical Law</option>
+                        <option value="turbo">High-Agitation (Turbo Mode)</option>
+                        <option value="protect">High-Resistance (Protect Mode)</option>
+                    </select>
+                    
+                    <div class="fuse2-feature" style="display: none;">
+                        <select id="bath-sel" class="form-select form-select-sm bg-dark text-light border-secondary mb-2" onchange="window.loadChemistry()"><option value="empirical">Empirical Mode (Active)</option></select>
+                        <div id="chem-inputs" class="row g-2"></div>
+                    </div>
+                </div>
+
+                <h6 class="text-warning mt-4 border-bottom border-secondary pb-1" style="font-size: 0.8rem;"><i class="fa-solid fa-bolt"></i> Live Target Modifiers</h6>
+                
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="check-time" onchange="window.toggleVis('time-sec'); window.updateMath();">
+                    <label class="form-check-label text-light small">Force Custom Target Time</label>
+                </div>
+                <div id="time-sec" class="toggle-section">
+                    <div class="input-group input-group-sm"><input type="number" step="0.5" id="target-time" class="form-control bg-dark text-light border-secondary" value="4.0" oninput="window.updateMath()"><span class="input-group-text bg-dark text-muted">Hrs</span></div>
+                </div>
+
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="check-res" onchange="window.toggleVis('res-sec'); window.updateMath();">
+                    <label class="form-check-label text-light small">Live Substrate Resistance (Ohms/cm)</label>
+                </div>
+                <div id="res-sec" class="toggle-section">
+                    <div class="d-flex gap-2">
+                        <input type="number" id="res-1" class="form-control form-control-sm bg-dark text-light border-secondary text-center" placeholder="Pt 1" value="12" oninput="window.updateMath()">
+                        <input type="number" id="res-2" class="form-control form-control-sm bg-dark text-light border-secondary text-center" placeholder="Pt 2" value="15" oninput="window.updateMath()">
+                        <input type="number" id="res-3" class="form-control form-control-sm bg-dark text-light border-secondary text-center" placeholder="Pt 3" value="10" oninput="window.updateMath()">
+                    </div>
+                    <small class="text-muted" style="font-size:0.65rem;">Triggers PROTECT mode if Live > Baseline × 2.</small>
+                </div>
+
+                <div class="form-check form-switch mb-2" id="live-chem-fuse1-container">
+                    <input class="form-check-input" type="checkbox" id="check-chem" checked onchange="window.toggleVis('chem-sec'); window.updateMath();">
+                    <label class="form-check-label text-light small">Live Bath Chemistry (g/L)</label>
+                </div>
+                <div id="chem-sec" class="toggle-section" style="display:block;">
+                    <div class="row g-2">
+                        <div class="col-6"><label class="text-muted small" style="font-size:0.65rem;">CuSO₄ (Salt)</label><input type="number" id="chem-salt" class="form-control form-control-sm bg-dark text-light border-secondary" value="180" oninput="window.updateMath()"></div>
+                        <div class="col-6"><label class="text-muted small" style="font-size:0.65rem;">H₂SO₄ (Acid)</label><input type="number" id="chem-acid" class="form-control form-control-sm bg-dark text-light border-secondary" value="45" oninput="window.updateMath()"></div>
+                        <div class="col-12 mt-1"><div class="form-check"><input class="form-check-input" type="checkbox" id="live-additive" checked onchange="window.updateMath()"><label class="form-check-label text-muted small" style="font-size:0.7rem;">Organic Additives Used</label></div></div>
+                    </div>
+                </div>
+
+                <div class="form-check form-switch mt-3 border-top border-secondary pt-2">
+                    <input class="form-check-input" type="checkbox" id="check-phase" checked onchange="window.toggleVis('phase-table-container', true); window.updateMath();">
+                    <label class="form-check-label text-warning fw-bold small" style="text-shadow: 0 0 5px rgba(255,193,7,0.5);">Enable Strike & Build Phases</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4 col-lg-4 animate-up delay-3">
+            <div class="glass-panel premium-card p-3 h-100 d-flex flex-column">
+                
+                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom border-secondary pb-2">
+                    <h5 class="text-info mb-0"><i class="fa-solid fa-cube me-2"></i> 3. Geometry Engine</h5>
+                    
+                    <div class="form-check form-switch m-0 pt-1 border border-secondary rounded px-2" style="background: rgba(0,0,0,0.5);">
+                        <input class="form-check-input ms-0 me-2" type="checkbox" id="geom-mode-toggle" onchange="window.toggleGeomMode()">
+                        <label class="form-check-label text-info small fw-bold" for="geom-mode-toggle" id="geom-mode-label">Mode: STL Upload</label>
+                    </div>
+                </div>
+
+                <div id="stl-mode-section">
+                    <div class="d-flex justify-content-end mb-2">
+                        <button class="btn btn-sm btn-outline-info rounded-pill px-3" onclick="document.getElementById('stl-file').click()"><i class="fa-solid fa-upload me-1"></i> Select .STL</button>
+                        <input type="file" id="stl-file" accept=".stl" class="d-none">
+                    </div>
+
+                    <div id="viewer-container" class="mb-3">
+                        <div id="upload-overlay">
+                            <i class="fa-solid fa-cloud-arrow-up fa-3x text-secondary mb-3 icon-pulse"></i>
+                            <div class="text-secondary small fw-bold tracking-widest text-uppercase">Awaiting STL Geometry</div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-center gap-3 mb-3 fuse2-feature">
+                        <div class="text-muted small border p-1 rounded"><span class="text-info fw-bold me-1">X</span><span id="dim-x">0.00</span> mm</div>
+                        <div class="text-muted small border p-1 rounded"><span class="text-info fw-bold me-1">Y</span><span id="dim-y">0.00</span> mm</div>
+                        <div class="text-muted small border p-1 rounded"><span class="text-info fw-bold me-1">Z</span><span id="dim-z">0.00</span> mm</div>
+                    </div>
+                </div>
+
+                <div id="manual-mode-section" style="display: none; height: 335px;" class="mb-3">
+                    <div class="h-100 d-flex flex-column justify-content-center align-items-center border border-secondary rounded p-4" style="background: rgba(0,0,0,0.4); border-style: dashed !important;">
+                        <i class="fa-solid fa-calculator fa-3x text-warning mb-3 opacity-50"></i>
+                        <h6 class="text-warning mb-4 tracking-widest text-uppercase">Manual Input Active</h6>
+                        
+                        <div class="w-100 mb-3">
+                            <label class="form-label text-light small mb-1">Target Surface Area (cm²)</label>
+                            <div class="input-group">
+                                <input type="number" step="0.1" id="manual-area" class="form-control bg-dark text-white border-secondary text-center fs-5" value="100.0" oninput="window.updateManualArea()">
+                                <span class="input-group-text bg-dark text-muted">cm²</span>
+                            </div>
+                        </div>
+
+                        <div class="w-100">
+                            <label class="form-label text-light small mb-1">Coating Thickness (μm)</label>
+                            <div class="input-group">
+                                <input type="number" step="0.1" id="manual-thick" class="form-control bg-dark text-white border-secondary text-center fs-5" value="25.0" oninput="window.syncThickness('manual-thick')">
+                                <span class="input-group-text bg-dark text-muted">μm</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-4"><div class="stat-box h-100"><div class="text-muted" style="font-size: 0.65rem;">FINAL AREA</div><div class="fs-5 text-white"><span id="target-area" class="font-monospace">0.00</span> <span class="text-info fs-6">cm²</span></div></div></div>
+                    <div class="col-4"><div class="stat-box green h-100"><div class="text-muted" style="font-size: 0.65rem;">MASS REQUIRED</div><div class="fs-5 text-white"><span id="target-mass" class="font-monospace">0.00</span> <span class="text-success fs-6">g</span></div></div></div>
+                    <div class="col-4"><div class="stat-box h-100 border-danger"><div class="text-muted" style="font-size: 0.65rem;">BATH DEPLETION</div><div class="fs-5 text-white"><span id="bath-depletion" class="font-monospace">0.00</span> <span class="text-danger fs-6">g/L</span></div></div></div>
+                </div>
+
+                <div class="fuse2-feature row g-2 mb-3">
+                     <div class="col-12"><div class="text-center p-2" style="background: rgba(0,0,0,0.5); border: 1px solid var(--s-color); border-radius: 4px; box-shadow: inset 0 0 10px rgba(188, 19, 254, 0.2);"><div class="form-label" style="color: var(--s-color); font-size: 0.75rem;">ESTIMATED VOLUME</div><div class="font-monospace" id="out-vol" style="color: var(--s-color); font-size: 1.2rem;">0.00 <span style="font-size:0.8rem">cm³</span></div></div></div>
+                </div>
+
+                <div id="phase-table-container" class="mt-auto">
+                    <table class="table table-sm table-borderless table-glass text-center align-middle mb-0">
+                        <thead><tr><th>Phase</th><th>Thick (μm)</th><th>Current</th><th>Est. Time</th></tr></thead>
+                        <tbody id="results-tbody"><tr><td colspan="4" class="text-muted small py-4 font-monospace">Upload STL or enter Area manually.</td></tr></tbody>
+                    </table>
+                </div>
+
+            </div>
+        </div>
+    </div> 
+
+</div> 
+
+<script type="importmap"> { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } } </script>
+<script type="module">
+    import * as THREE from 'three';
+    import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- SPLASH SCREEN REMOVAL ---
+    document.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+            const splash = document.getElementById('splash-screen');
+            if(splash) {
+                splash.style.opacity = '0';
+                setTimeout(() => splash.style.display = 'none', 800);
+            }
+        }, 3500); // Wait for the 3.5s boot animation to finish
+    });
+
+    // --- UI & THEME LOGIC ---
+    let isAdvancedMode = false; let currentVFX = 'none';
+
+    window.toggleAdvancedFeatures = function() {
+        isAdvancedMode = document.getElementById('master-fuse2-toggle').checked;
+        document.querySelectorAll('.fuse2-feature').forEach(el => el.style.display = isAdvancedMode ? 'flex' : 'none');
+        document.getElementById('advanced-nav').style.display = isAdvancedMode ? 'flex' : 'none';
+        document.getElementById('vfx-canvas').style.display = (isAdvancedMode && currentVFX !== 'none') ? 'block' : 'none';
+        if (isAdvancedMode) { window.changeTheme(); window.changeVFX(); } else { document.body.className = ''; }
+        window.updateBathOptions(); window.updateMath();
+    }
+
+    window.toggleVis = function(id, isTable = false) {
+        const el = document.getElementById(id);
+        el.style.display = isTable ? (document.getElementById('check-phase').checked ? 'block' : 'block') : (el.style.display === 'block' ? 'none' : 'block');
+    }
+
+    // Edit Mode
+    let editModeActive = false; let currentEditElement = null;
+    window.toggleEditMode = function() { editModeActive = document.getElementById('edit-mode-toggle').checked; if(editModeActive) { document.body.classList.add('edit-mode-on'); } else { document.body.classList.remove('edit-mode-on'); document.getElementById('edit-toolbar').style.display = 'none'; } }
+    document.addEventListener('click', (e) => { if(!editModeActive || e.target.closest('#edit-toolbar') || e.target.closest('.form-switch') || e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return; e.preventDefault(); e.stopPropagation(); currentEditElement = e.target; document.getElementById('edit-toolbar').style.display = 'flex'; }, true);
+    window.applyEdit = function() { if(!currentEditElement) return; const font = document.getElementById('edit-font').value; const size = document.getElementById('edit-size').value; if(font) currentEditElement.style.fontFamily = font; if(size) currentEditElement.style.fontSize = size + "px"; }
+    window.closeEditToolbar = function() { document.getElementById('edit-toolbar').style.display = 'none'; currentEditElement = null; }
+
+    // Themes & VFX
+    window.triggerGojoEyes = function() { const eyes = document.getElementById('gojo-eyes-overlay'); eyes.style.display = 'block'; void eyes.offsetWidth; eyes.style.opacity = '1'; setTimeout(() => { eyes.style.opacity = '0'; setTimeout(() => eyes.style.display = 'none', 300); }, 2500); }
+    window.changeTheme = function() { if(!isAdvancedMode) return; const theme = document.getElementById('theme-select').value; document.body.className = theme === 'default' ? '' : `theme-${theme}`; if(theme === 'gojo') { document.getElementById('btn-gojo').classList.remove('d-none'); window.triggerGojoEyes(); } else { document.getElementById('btn-gojo').classList.add('d-none'); } };
+    window.changeVFX = function() { currentVFX = document.getElementById('vfx-select').value; document.getElementById('vfx-canvas').style.display = (currentVFX === 'none' || !isAdvancedMode) ? 'none' : 'block'; initCanvas(); }
+
+    const canvas = document.getElementById('vfx-canvas'); const ctx = canvas.getContext('2d'); let width, height, particles = [];
+    function initCanvas() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; particles = []; for(let i=0; i<100; i++) particles.push({ x: Math.random()*width, y: Math.random()*height, z: Math.random()*width, vx: (Math.random()-0.5)*2, vy: (Math.random()-0.5)*2, size: Math.random()*3 + 1, life: Math.random() }); }
+    window.addEventListener('resize', initCanvas); initCanvas();
+    function drawVFX() {
+        if(isAdvancedMode && currentVFX !== 'none') {
+            const pColor = getComputedStyle(document.body).getPropertyValue('--p-color').trim() || '#00f3ff'; ctx.clearRect(0, 0, width, height);
+            if(currentVFX === 'particles') { particles.forEach(p => { p.x += p.vx; p.y += p.vy; if(p.x < 0 || p.x > width) p.vx *= -1; if(p.y < 0 || p.y > height) p.vy *= -1; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fillStyle = pColor; ctx.globalAlpha = 0.3; ctx.fill(); }); } 
+            else if (currentVFX === 'warp') { ctx.fillStyle = pColor; particles.forEach(p => { p.z -= 15; if(p.z <= 0) { p.z = width; p.x = Math.random()*width; p.y = Math.random()*height; } let sx = (p.x - width/2) * (width / p.z) + width/2; let sy = (p.y - height/2) * (width / p.z) + height/2; ctx.beginPath(); ctx.arc(sx, sy, (1 - p.z / width) * 3, 0, Math.PI*2); ctx.fill(); }); }
+        } else { ctx.clearRect(0, 0, width, height); } requestAnimationFrame(drawVFX);
+    } drawVFX();
+
+    // --- 📐 MANUAL VS STL GEOMETRY TOGGLE 📐 ---
+    let currentAreaCm2 = 0; let stlAreaCm2 = 0; let empiricalConstant = 0; window.currentPlatingSequence = []; 
+
+    window.syncThickness = function(sourceId) {
+        let val = document.getElementById(sourceId).value;
+        if(sourceId === 'target-thick') document.getElementById('manual-thick').value = val;
+        if(sourceId === 'manual-thick') document.getElementById('target-thick').value = val;
+        window.updateMath();
+    }
+
+    window.toggleGeomMode = function() {
+        const isManual = document.getElementById('geom-mode-toggle').checked;
+        const label = document.getElementById('geom-mode-label');
+        if(isManual) {
+            label.innerText = "Mode: Manual Input"; label.className = "form-check-label text-warning small fw-bold";
+            document.getElementById('stl-mode-section').style.display = 'none'; document.getElementById('manual-mode-section').style.display = 'block';
+            window.updateManualArea();
+        } else {
+            label.innerText = "Mode: STL Upload"; label.className = "form-check-label text-info small fw-bold";
+            document.getElementById('stl-mode-section').style.display = 'block'; document.getElementById('manual-mode-section').style.display = 'none';
+            currentAreaCm2 = stlAreaCm2; document.getElementById('target-area').innerText = currentAreaCm2.toFixed(2); window.updateMath();
+        }
+    }
+    window.updateManualArea = function() { if(document.getElementById('geom-mode-toggle').checked) { currentAreaCm2 = parseFloat(document.getElementById('manual-area').value) || 0; document.getElementById('target-area').innerText = currentAreaCm2.toFixed(2); window.updateMath(); } }
+
+    // --- MATH & CHEMISTRY ENGINE ---
+    const FARADAY = 96485.33;
+    const db = {
+        cu: { density: 8.96, atomicW: 63.55, baths: { acid: { name: "Acid Copper", val: 2, eff: 0.98, cd: 3.0, ing: ["CuSO₄", "H₂SO₄", "Cl-"], def: [220, 60, 50] }}},
+        ni: { density: 8.90, atomicW: 58.69, baths: { watts: { name: "Watts Nickel", val: 2, eff: 0.95, cd: 4.0, ing: ["NiSO₄", "NiCl₂", "H₃BO₃"], def: [240, 45, 30] }}},
+        au: { density: 19.32, atomicW: 196.97, baths: { cyan: { name: "Cyanide Soft", val: 1, eff: 0.90, cd: 0.3, ing: ["KAu(CN)₂", "KCN", "K₂CO₃"], def: [12, 15, 15] }}},
+        ag: { density: 10.49, atomicW: 107.87, baths: { cyan: { name: "Cyanide Silver", val: 1, eff: 1.00, cd: 1.0, ing: ["AgCN", "KCN", "K₂CO₃"], def: [35, 50, 15] }}}
+    };
+
+    window.updateBathOptions = function() {
+        const metalKey = document.getElementById('metal-type').value; const bathSel = document.getElementById('bath-sel'); bathSel.innerHTML = `<option value="empirical">Empirical Mode (Active)</option>`;
+        if(isAdvancedMode) { for (const [key, bath] of Object.entries(db[metalKey].baths)) { bathSel.innerHTML += `<option value="${key}">${bath.name}</option>`; } }
+        window.loadChemistry();
+    };
+
+    window.loadChemistry = function() {
+        const metalKey = document.getElementById('metal-type').value; const bathKey = document.getElementById('bath-sel').value; const effBadge = document.getElementById('bath-eff-badge'); const chemInputs = document.getElementById('chem-inputs');
+        if (bathKey === 'empirical') { effBadge.innerText = `Eff: --%`; chemInputs.innerHTML = `<div class="col-12 text-muted small">Using Live Target Modifiers.</div>`; document.getElementById('live-chem-fuse1-container').style.display = 'block'; document.getElementById('chem-sec').style.display = document.getElementById('check-chem').checked ? 'block' : 'none'; } 
+        else { const bath = db[metalKey].baths[bathKey]; effBadge.innerText = `Val: ${bath.val} | Eff: ${(bath.eff*100).toFixed(0)}%`; document.getElementById('live-chem-fuse1-container').style.display = 'none'; document.getElementById('chem-sec').style.display = 'none'; let html = ''; bath.ing.forEach((ing, i) => { html += `<div class="col-12"><label class="form-label text-light small mb-0">${ing}</label><input type="number" class="form-control form-control-sm bg-dark text-light border-secondary" value="${bath.def[i]}" oninput="window.updateMath()"></div>`; }); chemInputs.innerHTML = html; }
+        window.updateMath();
+    };
+
+    window.updateMath = function() {
+        // --- DISABLE BASELINE LOGIC ---
+        const algo = document.getElementById('formula-type').value;
+        const baselinePanel = document.getElementById('baseline-panel');
+        if(baselinePanel) {
+            if(algo !== 'empirical') { baselinePanel.classList.add('disabled-panel'); } 
+            else { baselinePanel.classList.remove('disabled-panel'); }
+        }
+
+        const minA = parseFloat(document.getElementById('base-amin').value) || 0; const maxA = parseFloat(document.getElementById('base-amax').value) || 0;
+        const avgT = ((parseFloat(document.getElementById('base-tmin').value) || 0) + (parseFloat(document.getElementById('base-tmax').value) || 0)) / 2;
+        const avgA = (minA + maxA) / 2; const bArea = parseFloat(document.getElementById('base-area').value) || 1; const bThick = parseFloat(document.getElementById('base-thick').value) || 1;
+        empiricalConstant = (avgA * avgT) / (bArea * bThick); document.getElementById('derived-constant').innerText = empiricalConstant.toFixed(6);
+        window.currentPlatingSequence = []; 
+
+        if (currentAreaCm2 > 0) {
+            const metalKey = document.getElementById('metal-type').value; const density = db[metalKey].density;
+            const tgtThick = parseFloat(document.getElementById('target-thick').value) || 0; 
+            const massGrams = currentAreaCm2 * (tgtThick * 1e-4) * density;
+            document.getElementById('target-mass').innerText = massGrams.toFixed(3); document.getElementById('bath-depletion').innerText = (massGrams / (parseFloat(document.getElementById('bath-volume').value) || 1)).toFixed(3);
+            
+            const tbody = document.getElementById('results-tbody'); let htmlRows = "";
+            const usePhases = document.getElementById('check-phase').checked;
+            const useCustomTime = document.getElementById('check-time').checked;
+            const customTimeVal = parseFloat(document.getElementById('target-time').value) || 1;
+
+            if (algo !== 'empirical') {
+                const metal = db[metalKey]; let activeBath = (document.getElementById('bath-sel').value === 'empirical') ? Object.values(metal.baths)[0] : metal.baths[document.getElementById('bath-sel').value];
+                let cdScale = 1.0; let effScale = activeBath.eff; if(algo === 'turbo') cdScale = 1.5; if(algo === 'protect') cdScale = 0.5; if(document.getElementById('live-additive').checked) effScale *= 0.95; 
+                const standardBaseAmps = (activeBath.cd * cdScale) * (currentAreaCm2 / 100);
+
+                if (usePhases) {
+                    let sThick = 1.5; if(tgtThick <= sThick) sThick = tgtThick; const bThick = tgtThick - sThick; 
+                    let sAmps, sTimeHrs, bAmps, bTimeHrs;
+
+                    if (useCustomTime) {
+                        sTimeHrs = customTimeVal * (sThick / tgtThick);
+                        sAmps = (currentAreaCm2 * (sThick * 1e-4) * density * FARADAY * activeBath.val) / (metal.atomicW * effScale * 3600 * sTimeHrs);
+                        bTimeHrs = customTimeVal * (bThick / tgtThick);
+                        bAmps = bThick > 0 ? (currentAreaCm2 * (bThick * 1e-4) * density * FARADAY * activeBath.val) / (metal.atomicW * effScale * 3600 * bTimeHrs) : 0;
+                    } else {
+                        sAmps = standardBaseAmps * 0.3;
+                        sTimeHrs = ((currentAreaCm2 * (sThick * 1e-4) * density * FARADAY * activeBath.val) / (metal.atomicW * sAmps * effScale)) / 3600;
+                        bAmps = standardBaseAmps;
+                        bTimeHrs = bThick > 0 ? ((currentAreaCm2 * (bThick * 1e-4) * density * FARADAY * activeBath.val) / (metal.atomicW * bAmps * effScale)) / 3600 : 0;
+                    }
+
+                    htmlRows += `<tr><td class="text-warning fw-bold">Strike</td><td>${sThick.toFixed(1)}</td><td class="text-warning font-monospace">${sAmps.toFixed(2)} A</td><td class="font-monospace">${sTimeHrs.toFixed(2)} Hrs</td></tr>`;
+                    window.currentPlatingSequence.push({ phase: 1, name: "Strike", current_A: Number(sAmps.toFixed(3)), time_hrs: Number(sTimeHrs.toFixed(3)) });
+                    if(bThick > 0) {
+                        htmlRows += `<tr><td class="text-success fw-bold">Build</td><td>${bThick.toFixed(1)}</td><td class="text-success font-monospace">${bAmps.toFixed(2)} A</td><td class="font-monospace">${bTimeHrs.toFixed(2)} Hrs</td></tr>`;
+                        window.currentPlatingSequence.push({ phase: 2, name: "Build", current_A: Number(bAmps.toFixed(3)), time_hrs: Number(bTimeHrs.toFixed(3)) });
+                    }
+                } else {
+                    let finalAmps, finalTime;
+                    if (useCustomTime) {
+                        finalTime = customTimeVal;
+                        finalAmps = (massGrams * FARADAY * activeBath.val) / (metal.atomicW * effScale * 3600 * finalTime);
+                    } else {
+                        finalAmps = standardBaseAmps;
+                        finalTime = ((massGrams * FARADAY * activeBath.val) / (metal.atomicW * finalAmps * effScale)) / 3600;
+                    }
+                    htmlRows += `<tr><td class="text-info fw-bold">Full Coat</td><td>${tgtThick.toFixed(1)}</td><td class="text-info font-monospace">${finalAmps.toFixed(2)} A</td><td class="font-monospace">${finalTime.toFixed(2)} Hrs</td></tr>`;
+                    window.currentPlatingSequence.push({ phase: 1, name: "Full Coat", current_A: Number(finalAmps.toFixed(3)), time_hrs: Number(finalTime.toFixed(3)) });
+                }
+            } else {
+                let chemModifier = 1.0;
+                if (document.getElementById('chk-base-chem').checked && document.getElementById('check-chem').checked) {
+                    chemModifier = 1 / Math.sqrt((parseFloat(document.getElementById('chem-acid').value) || 1) / (parseFloat(document.getElementById('base-acid').value) || 1));
+                    if (document.getElementById('base-additive').checked !== document.getElementById('live-additive').checked) chemModifier *= document.getElementById('live-additive').checked ? 1.05 : 0.95; 
+                }
+                let strikeAmpScale = 1.0; let statusBadge = "";
+                if (document.getElementById('chk-base-res').checked && document.getElementById('check-res').checked) {
+                    const avgLRes = ((parseFloat(document.getElementById('res-1').value)||0) + (parseFloat(document.getElementById('res-2').value)||0) + (parseFloat(document.getElementById('res-3').value)||0)) / 3;
+                    if (avgLRes > ((parseFloat(document.getElementById('base-res-val').value) || 1) * 2)) { strikeAmpScale = 0.5; statusBadge = "<br><span class='badge bg-danger mt-1' style='font-size:0.6rem; box-shadow: var(--vfx-glow);'>PROTECT</span>"; }
+                }
+
+                if (usePhases) {
+                    let strikeThick = 1.5; if (tgtThick <= strikeThick) strikeThick = tgtThick; const buildThick = tgtThick - strikeThick;
+                    let sAmps, sTimeHrs, bAmps, bTimeHrs;
+
+                    if (useCustomTime) {
+                        sTimeHrs = customTimeVal * (strikeThick / tgtThick);
+                        sAmps = (currentAreaCm2 * strikeThick * empiricalConstant * chemModifier) / sTimeHrs;
+                        bTimeHrs = customTimeVal * (buildThick / tgtThick);
+                        bAmps = buildThick > 0 ? (currentAreaCm2 * buildThick * empiricalConstant * chemModifier) / bTimeHrs : 0;
+                    } else {
+                        sAmps = minA * (currentAreaCm2 / bArea) * strikeAmpScale;
+                        sTimeHrs = ((currentAreaCm2 * strikeThick * empiricalConstant) / sAmps) * chemModifier;
+                        bAmps = maxA * (currentAreaCm2 / bArea); 
+                        bTimeHrs = buildThick > 0 ? ((currentAreaCm2 * buildThick * empiricalConstant) / bAmps) * chemModifier : 0;
+                    }
+
+                    htmlRows += `<tr><td class="text-warning fw-bold">Strike</td><td>${strikeThick.toFixed(1)}</td><td class="text-warning font-monospace">${sAmps.toFixed(2)} A ${statusBadge}</td><td class="font-monospace">${sTimeHrs.toFixed(2)} Hrs</td></tr>`;
+                    window.currentPlatingSequence.push({ phase: 1, name: "Strike", current_A: Number(sAmps.toFixed(3)), time_hrs: Number(sTimeHrs.toFixed(3)) });
+                    if (buildThick > 0) {
+                        htmlRows += `<tr><td class="text-success fw-bold">Build</td><td>${buildThick.toFixed(1)}</td><td class="text-success font-monospace">${bAmps.toFixed(2)} A</td><td class="font-monospace">${bTimeHrs.toFixed(2)} Hrs</td></tr>`;
+                        window.currentPlatingSequence.push({ phase: 2, name: "Build", current_A: Number(bAmps.toFixed(3)), time_hrs: Number(bTimeHrs.toFixed(3)) });
+                    }
+                } else {
+                    let finalAmps = 0, finalTime = 0; const totalAh = currentAreaCm2 * tgtThick * empiricalConstant;
+                    if (useCustomTime) { 
+                        finalTime = customTimeVal; 
+                        finalAmps = (totalAh * chemModifier) / finalTime; 
+                    } else { 
+                        finalAmps = avgA * (currentAreaCm2 / bArea); 
+                        finalTime = (totalAh / finalAmps) * chemModifier; 
+                    }
+                    htmlRows += `<tr><td class="text-info fw-bold">Full Coat</td><td>${tgtThick.toFixed(1)}</td><td class="text-info font-monospace">${finalAmps.toFixed(2)} A</td><td class="font-monospace">${finalTime.toFixed(2)} Hrs</td></tr>`;
+                    window.currentPlatingSequence.push({ phase: 1, name: "Full Coat", current_A: Number(finalAmps.toFixed(3)), time_hrs: Number(finalTime.toFixed(3)) });
+                }
+            }
+            tbody.innerHTML = htmlRows;
+        }
+    }
+
+    // --- 📡 HARDWARE CONNECTION LOGIC 📡 ---
+    let espSocket = null; let serialPort = null, serialWriter = null; let mqttClient = null; let activeConnectionType = null; 
+
+    window.switchConnectionMode = function() {
+        const mode = document.getElementById('connection-mode').value;
+        ['ws', 'usb', 'hosted', 'mqtt'].forEach(m => { const el = document.getElementById(`${m}-inputs`); if(el) el.style.display = (m === mode || (mode==='hosted' && m==='ws')) ? (m==='ws'?'flex':'block') : 'none'; });
+        if(activeConnectionType) window.disconnectHardware();
+    }
+    function updateHardwareUI(isConnected, badgeText) {
+        const badge = document.getElementById('esp-status-badge'); const consoleOut = document.getElementById('esp-console-out');
+        if(isConnected) { badge.innerText = badgeText; badge.className = "badge bg-success border border-secondary font-monospace"; document.getElementById('btn-esp-start').disabled = false; document.getElementById('btn-esp-stop').disabled = false; consoleOut.classList.add('text-success'); consoleOut.innerText = "Awaiting telemetry..."; } 
+        else { badge.innerText = "OFFLINE"; badge.className = "badge bg-danger border border-secondary font-monospace"; document.getElementById('btn-esp-start').disabled = true; document.getElementById('btn-esp-stop').disabled = true; consoleOut.classList.remove('text-success'); consoleOut.innerText = "Connection closed."; }
+    }
+    function handleHardwareMessage(jsonStr) { try { const data = JSON.parse(jsonStr); if(data.v !== undefined) document.getElementById('live-v').innerText = parseFloat(data.v).toFixed(2); if(data.i !== undefined) document.getElementById('live-i').innerText = parseFloat(data.i).toFixed(3); if(data.rem_time !== undefined) document.getElementById('live-time').innerText = data.rem_time; if(data.msg) document.getElementById('esp-console-out').innerText = `[HW]: ${data.msg}`; } catch(err) {} }
+    window.disconnectHardware = async function() { if (espSocket) espSocket.close(); if (mqttClient) mqttClient.end(); if (serialPort) { try { await serialPort.close(); } catch(e) {} serialPort = null; } activeConnectionType = null; updateHardwareUI(false, "OFFLINE"); }
+    window.connectWebSocket = function(ip) { if(activeConnectionType) window.disconnectHardware(); espSocket = new WebSocket(`ws://${ip}`); espSocket.onopen = () => { activeConnectionType = 'ws'; updateHardwareUI(true, "WS_LINK_ACTIVE"); }; espSocket.onmessage = (e) => handleHardwareMessage(e.data); }
+    window.connectHosted = () => window.connectWebSocket((window.location.hostname || "192.168.4.1") + ":81");
+    window.connectUSB = async function() { if(activeConnectionType) window.disconnectHardware(); serialPort = await navigator.serial.requestPort(); await serialPort.open({ baudRate: 115200 }); activeConnectionType = 'usb'; updateHardwareUI(true, "USB_LINK_ACTIVE"); const textEncoder = new TextEncoderStream(); textEncoder.readable.pipeTo(serialPort.writable); serialWriter = textEncoder.writable.getWriter(); }
+    window.connectMQTT = function() { const broker = document.getElementById('mqtt-broker').value; const topic = document.getElementById('mqtt-topic').value; document.getElementById('esp-console-out').innerText = `Connecting to Broker...`; mqttClient = mqtt.connect(broker); mqttClient.on('connect', () => { activeConnectionType = 'mqtt'; updateHardwareUI(true, "MQTT_CLOUD_ACTIVE"); mqttClient.subscribe(topic + "/tx"); }); mqttClient.on('message', (t, msg) => { handleHardwareMessage(msg.toString()); }); }
+    window.sendPlatingSequence = async function() {
+        const payload = JSON.stringify({ command: "START_SEQUENCE", phases: window.currentPlatingSequence });
+        if (activeConnectionType === 'ws') espSocket.send(payload); else if (activeConnectionType === 'usb') await serialWriter.write(payload + '\n'); else if (activeConnectionType === 'mqtt') mqttClient.publish(document.getElementById('mqtt-topic').value + "/rx", payload);
+    }
+    window.emergencyStopHardware = async function() {
+        const payload = JSON.stringify({ command: "EMERGENCY_STOP" });
+        if (activeConnectionType === 'ws') espSocket.send(payload); else if (activeConnectionType === 'usb') await serialWriter.write(payload + '\n'); else if (activeConnectionType === 'mqtt') mqttClient.publish(document.getElementById('mqtt-topic').value + "/rx", payload);
+    }
+
+    // --- 3D STL ENGINE ---
+    const container = document.getElementById('viewer-container'); const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000); const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setSize(container.clientWidth, container.clientHeight); container.appendChild(renderer.domElement);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.5)); const dLight1 = new THREE.DirectionalLight(0xffffff, 2.5); dLight1.position.set(10, 10, 10); scene.add(dLight1); const dLight2 = new THREE.DirectionalLight(0x00f3ff, 2.0); dLight2.position.set(-10, -10, -10); scene.add(dLight2); const colorLight = new THREE.PointLight(0x00f3ff, 50, 100); colorLight.position.set(0, 5, 0); scene.add(colorLight); const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; let currentMesh = null;
+
+    function calculateTrueSurfaceArea(geometry) { let area = 0; const pos = geometry.attributes.position.array; for (let i = 0; i < pos.length; i += 9) { const vA = new THREE.Vector3(pos[i], pos[i+1], pos[i+2]); const vB = new THREE.Vector3(pos[i+3], pos[i+4], pos[i+5]); const vC = new THREE.Vector3(pos[i+6], pos[i+7], pos[i+8]); area += new THREE.Vector3().subVectors(vC, vB).cross(new THREE.Vector3().subVectors(vA, vB)).length() / 2; } return area / 100; }
+    document.getElementById('stl-file').addEventListener('change', (e) => {
+        if(document.getElementById('geom-mode-toggle').checked) return; // Block if manual
+        const file = e.target.files[0]; if (!file) return; e.target.value = ''; document.getElementById('upload-overlay').style.opacity = '0'; const reader = new FileReader();
+        reader.onload = function(event) {
+            try {
+                const loader = new STLLoader(); const geometry = loader.parse(event.target.result); geometry.center(); geometry.computeVertexNormals(); geometry.computeBoundingBox();
+                const bbox = new THREE.Vector3(); geometry.boundingBox.getSize(bbox); document.getElementById('dim-x').innerText = bbox.x.toFixed(2); document.getElementById('dim-y').innerText = bbox.y.toFixed(2); document.getElementById('dim-z').innerText = bbox.z.toFixed(2);
+                
+                stlAreaCm2 = calculateTrueSurfaceArea(geometry);
+                if(!document.getElementById('geom-mode-toggle').checked) { currentAreaCm2 = stlAreaCm2; document.getElementById('target-area').innerText = currentAreaCm2.toFixed(2); window.updateMath(); }
+
+                let pColor = getComputedStyle(document.body).getPropertyValue('--p-color').trim(); if(!pColor) pColor = '#00f3ff'; 
+                const material = new THREE.MeshPhysicalMaterial({ color: 0xaaaaaa, metalness: 0.9, roughness: 0.2, clearcoat: 1.0, clearcoatRoughness: 0.1, emissive: new THREE.Color(pColor), emissiveIntensity: isAdvancedMode ? 0.3 : 0.0 });
+                if (currentMesh) scene.remove(currentMesh); currentMesh = new THREE.Mesh(geometry, material); scene.add(currentMesh);
+                const size = Math.max(bbox.x, bbox.y, bbox.z); camera.position.set(size * 0.8, size * 0.8, size * 1.5); controls.target.set(0, 0, 0);
+            } catch (error) { alert("⚠️ STL Upload Failed!"); }
+        }; reader.readAsArrayBuffer(file);
+    });
+
+    function animate() { requestAnimationFrame(animate); if(currentMesh) { currentMesh.rotation.z += 0.005; currentMesh.rotation.y += 0.002; if(isAdvancedMode) { let themeColor = getComputedStyle(document.body).getPropertyValue('--p-color').trim(); if(!themeColor) themeColor = '#00f3ff'; colorLight.color.set(themeColor); currentMesh.material.emissive.set(themeColor); currentMesh.material.emissiveIntensity = 0.3; } else { currentMesh.material.emissiveIntensity = 0; } } controls.update(); renderer.render(scene, camera); } animate();
+    window.addEventListener('resize', () => { camera.aspect = container.clientWidth / container.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(container.clientWidth, container.clientHeight); });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('input, select').forEach(el => {
+            if(el.id !== 'stl-file' && el.id !== 'master-fuse2-toggle' && el.id !== 'esp-ip' && el.id !== 'theme-select' && el.id !== 'font-select' && el.id !== 'vfx-select' && el.id !== 'connection-mode' && el.id !== 'edit-font' && el.id !== 'edit-size' && el.id !== 'edit-anim' && el.id !== 'edit-mode-toggle' && el.id !== 'geom-mode-toggle' && el.id !== 'manual-area' && el.id !== 'manual-thick') {
+                el.addEventListener('input', window.updateMath);
+            }
+        });
+        window.updateBathOptions(); window.updateMath(); window.switchConnectionMode();
+    });
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

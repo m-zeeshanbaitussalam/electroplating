@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+versions/
+.DS_Store
+Thumbs.db
+*.step
+*.stl
+*.3mf
